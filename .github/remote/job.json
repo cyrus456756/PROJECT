@@ -1,5 +1,5 @@
 {
   "host": "scanme.nmap.org",
   "tier": "recon",
-  "command": "nmap -Pn -T3 -p 22,80,443,9929 scanme.nmap.org"
+  "command": "httpx -u scanme.nmap.org -sc -title -td -silent"
 }
