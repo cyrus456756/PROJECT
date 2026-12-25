@@ -1,25 +1,31 @@
 name: egress
-# Free runner with real internet egress. Dispatched by scripts/remote.sh, or by hand:
-#   gh workflow run egress.yml -f host=45.33.32.156 -f tier=recon -f command="nmap -sV 45.33.32.156"
+# Free runner with real egress. Two triggers:
+#   scripts/remote.sh  (pushes .github/remote/job.json — works with any repo-write token)
+#   gh workflow run egress.yml -f host=... -f command=...   (needs actions:write)
 on:
   workflow_dispatch:
     inputs:
-      host:
-        description: in-scope host
-        required: true
-      tier:
-        description: artifact tier label
-        required: false
-        default: remote
-      command:
-        description: command to run
-        required: true
+      host: { description: in-scope host, required: true }
+      tier: { description: artifact label, required: false, default: remote }
+      command: { description: command to run, required: true }
+  push:
+    paths: [".github/remote/job.json"]
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: resolve job
+        id: job
+        run: |
+          if [ -n "${{ github.event.inputs.host }}" ]; then
+            echo "host=${{ github.event.inputs.host }}" >> "$GITHUB_OUTPUT"
+            echo "tier=${{ github.event.inputs.tier }}" >> "$GITHUB_OUTPUT"
+            echo "command=${{ github.event.inputs.command }}" >> "$GITHUB_OUTPUT"
+          else
+            jq -r '"host=" + .host, "tier=" + .tier, "command=" + .command' .github/remote/job.json >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-go@v5
         with: { go-version: "stable", cache: true }
       - name: tools
@@ -34,26 +40,19 @@ jobs:
       - name: scope
         run: |
           mkdir -p engagements/current
-          cat > engagements/current/scope.yaml <<EOF
-          target: "${{ inputs.host }}"
-          allowed_cidrs: []
-          allowed_hosts: ["${{ inputs.host }}"]
-          allowed_protocols: [http, https, dns, smb, ldap, winrm, tcp]
-          exclusions: {cidrs: [], hosts: [], paths: [], ports: []}
-          denied_actions: [reboot]
-          noise_ceiling: {web_rps_per_host: 20, nmap_timing: T3, masscan_pps: 1000, max_concurrent_hosts: 1}
-          value: {banner_only: 5}
-          stop_rules: {host_abandon_after_min_no_progress: 45, hard_wall_clock_hours_per_host: 1, global_token_ceiling: 200000}
-          EOF
+          printf 'target: "%s"\nallowed_cidrs: []\nallowed_hosts: ["%s"]\nallowed_protocols: [http, https, dns, smb, ldap, winrm, tcp]\nexclusions: {cidrs: [], hosts: [], paths: [], ports: []}\ndenied_actions: [reboot]\nnoise_ceiling: {web_rps_per_host: 20, nmap_timing: T3, masscan_pps: 1000, max_concurrent_hosts: 1}\nvalue: {banner_only: 5}\nstop_rules: {host_abandon_after_min_no_progress: 45, hard_wall_clock_hours_per_host: 1, global_token_ceiling: 200000}\n' \
+            "${{ steps.job.outputs.host }}" "${{ steps.job.outputs.host }}" > engagements/current/scope.yaml
       - name: run
         env:
           SCOPE_FILE: ${{ github.workspace }}/engagements/current/scope.yaml
-        run: |
-          bash scripts/h.sh "${{ inputs.host }}" "${{ inputs.tier }}" -- ${{ inputs.command }}
+          HOST: ${{ steps.job.outputs.host }}
+          TIER: ${{ steps.job.outputs.tier }}
+          CMD: ${{ steps.job.outputs.command }}
+        run: bash scripts/h.sh "$HOST" "$TIER" -- $CMD
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: remote-${{ inputs.host }}-${{ github.run_number }}
+          name: remote-${{ steps.job.outputs.host }}-${{ github.run_number }}
           path: artifacts/
           if-no-files-found: warn
           retention-days: 7
