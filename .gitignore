@@ -8,4 +8,3 @@ harness/keys.env
 harness/wordlists/SecLists
 *.log
 __pycache__/
-.github/remote/
