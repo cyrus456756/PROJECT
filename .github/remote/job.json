@@ -1,5 +1,5 @@
 {
   "host": "example.com",
-  "tier": "recon",
-  "command": "httpx -u example.com -sc -title -td -silent"
+  "tier": "passive",
+  "command": "bash scripts/passive.sh example.com"
 }
