@@ -66,6 +66,27 @@ need_pipx() {
   run pipx install "$@"
 }
 
+need_rel() {  # need_rel <bin> <github-repo> <asset-regex> — prebuilt binary, needs gh auth
+  local bin="$1" repo="$2" pat="$3"
+  command -v "$bin" >/dev/null && return 0
+  if [ "$MODE" = check ]; then MISSING+=("rel:$repo"); return 0; fi
+  local tmp; tmp="$(mktemp -d)"
+  if gh release download --repo "$repo" --pattern "$pat" --dir "$tmp" --clobber >>"$LOG" 2>&1; then
+    local f; f="$(find "$tmp" -type f \( -name '*.tar.gz' -o -name '*.tgz' -o -name '*.zip' \) | head -1)"
+    if [ -n "$f" ]; then
+      case "$f" in
+        *.zip) unzip -oq "$f" -d "$tmp/x" >>"$LOG" 2>&1 ;;
+        *) tar xf "$f" -C "$tmp" >>"$LOG" 2>&1 ;;
+      esac
+      local got; got="$(find "$tmp" -type f -name "$bin*" -perm -u+x | head -1)"
+      [ -n "$got" ] && install -m755 "$got" "$HOME/.local/bin/$bin" && say "  + $bin via release"
+    fi
+  else
+    say "  ! release download failed: $repo"
+  fi
+  rm -rf "$tmp"
+}
+
 t() { [ -z "$TIER" ] || [ "$TIER" = "$1" ]; }
 
 [ -n "$TIER" ] && say "tier $TIER only"
@@ -94,18 +115,18 @@ if t 1; then
   need_go cdncheck "github.com/projectdiscovery/cdncheck/cmd/cdncheck@latest"
   need_go tlsx "github.com/projectdiscovery/tlsx/cmd/tlsx@latest"
   need_go asnmap "github.com/projectdiscovery/asnmap/cmd/asnmap@latest"
-  need_go gau "github.com/tomnomnom/gau/v2/cmd/gau@latest"
+  need_go gau "github.com/lc/gau/v2/cmd/gau@latest"
   need_go waybackurls "github.com/tomnomnom/waybackurls@latest"
   need_go chaos "github.com/projectdiscovery/chaos-client/cmd/chaos@latest"
   need_go cvemap "github.com/projectdiscovery/cvemap/cmd/cvemap@latest"
   need_go notify "github.com/projectdiscovery/notify/cmd/notify@latest"
-  need_go trufflehog "github.com/trufflesecurity/trufflehog/v3@latest"
+  need_rel trufflehog trufflesecurity/trufflehog "trufflehog_.*_linux_amd64\.tar\.gz"
   need_pipx wafw00f wafw00f
   need_pipx holehe holehe
   need_pipx maigret maigret
-  need_pipx cloud_enum cloud-enum
+  need_pipx cloud_enum cloud_enum
   need_pipx s3scanner s3scanner
-  need_apt amass
+  need_go amass "github.com/owasp-amass/amass/v4/cmd/amass@latest"
 fi
 
 if t 2; then
@@ -130,7 +151,7 @@ fi
 if t 3; then
   say "== T3 web =="
   need_apt sqlmap hydra websocat
-  need_pipx feroxbuster feroxbuster   # falls back to cargo if pipx lacks it
+  need_rel feroxbuster feroxbuster/feroxbuster "x86_64-linux-feroxbuster\.tar\.gz"
   need_pipx dirsearch dirsearch
   need_pipx arjun arjun
   need_pipx dalfox dalfox

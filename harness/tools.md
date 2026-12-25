@@ -72,7 +72,17 @@ parse: jq -r '[.status_code,.title,.tech[]?,.favicon]|@tsv' art/$HOST/httpx.json
 
 ## ffuf vhost (baseline size measured, not 0)
 timeout: 300
-cmd: ffuf -w harneess/wordlists/vhosts.txt -u http://$IP -H 'Host: FUZZ' -fs $BASELINE -rate 20 -s -o art/$HOST/vhost.json -of json
+cmd: ffuf -w harness/wordlists/vhosts.txt -u http://$IP -H 'Host: FUZZ' -fs $BASELINE -rate 20 -s -o art/$HOST/vhost.json -of json
+```
+
+```
+## ffuf content discovery (measure baseline first)
+timeout: 120
+# 1. url ending in a known-missing path, capture size + words
+cmd: ffuf -u https://$HOST/FUZZ -w harness/wordlists/SecLists/Discovery/Web-Content/raft-small-words.txt -mc all -fs 0 -rate 20 -s -o art/$HOST/baseline.json -of json
+# 2. then the real run, filtering the measured size
+cmd: ffuf -u https://$HOST/FUZZ -w harness/wordlists/SecLists/Discovery/Web-Content/raft-medium-directories.txt -mc 200,204,301,302,401,403 -fs $BASELINE -rate 20 -t 10 -s -o art/$HOST/ffuf.json -of json
+parse: jq -r '.results[]|"\(.status) \(.length) \(.url)"' art/$HOST/ffuf.json
 ```
 
 ## T3 — web / API exploitation
