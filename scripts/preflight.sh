@@ -19,9 +19,15 @@ python3 "$ROOT/scripts/scope_check.py" --all >/dev/null 2>&1; chk $? "scope pars
 echo "== host in scope"
 python3 "$ROOT/scripts/scope_check.py" --host "$HOST" >/dev/null 2>&1; chk $? "$HOST allowed"
 
-echo "== feeds"
+echo "== passive sources (keyless first)"
+if curl -s -m 12 -o /dev/null https://internetdb.shodan.io/8.8.8.8; then
+  echo "  ok   internetdb.shodan.io (keyless Shodan)"
+else echo "  warn internetdb unreachable"; fi
+if curl -s -m 12 -o /dev/null "https://api.certspotter.com/v1/issuances?domain=example.com&include_subdomains=true&expand=dns_names"; then
+  echo "  ok   certspotter (keyless CT)"
+else echo "  warn certspotter unreachable (crt.sh fallback only)"; fi
 for k in SHODAN_API_KEY CENSYS_ID VIRUSTOTAL_KEY; do
-  [ -n "${!k:-}" ] && echo "  ok   $k set" || echo "  warn $k unset (passive sources degraded)"
+  [ -n "${!k:-}" ] && echo "  ok   $k set (bonus)" || true
 done
 
 echo "== toolchain"

@@ -7,8 +7,9 @@ Wrapper contract (always): `scripts/h.sh <host> <tier> -- <cmd...>`
 It applies jitter, stamps UTC/source-IP, tees to `artifacts/<host>/<ts>-<tool>.log`, records
 exit code, hashes output. Timeouts come from the `timeout:` field, not from you.
 
-Readiness legend: `OK` installed · `BOOT` `scripts/bootstrap.sh` installs · `KEY` needs API key
-in `harness/keys.env` · `LIC` commercial license.
+Readiness legend: `OK` installed · `BOOT` `scripts/bootstrap.sh` installs · `KEY` optional API key in
+`harness/keys.env` (every KEY has a keyless replacement, see `docs/keyless.md`) · `LIC` commercial.
+For sources with no free API: `scripts/passive.sh` uses internetdb/certspotter/rapiddns/urlscan.
 
 ---
 

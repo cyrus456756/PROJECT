@@ -1,0 +1,59 @@
+name: egress
+# Free runner with real internet egress. Dispatched by scripts/remote.sh, or by hand:
+#   gh workflow run egress.yml -f host=45.33.32.156 -f tier=recon -f command="nmap -sV 45.33.32.156"
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: in-scope host
+        required: true
+      tier:
+        description: artifact tier label
+        required: false
+        default: remote
+      command:
+        description: command to run
+        required: true
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "stable", cache: true }
+      - name: tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nmap masscan jq curl dnsutils sqlmap hydra ffuf >/dev/null
+          go install github.com/projectdiscovery/httpx/cmd/httpx@latest &
+          go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest &
+          go install github.com/projectdiscovery/naabu/v2/cmd/naabu@latest &
+          wait
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: scope
+        run: |
+          mkdir -p engagements/current
+          cat > engagements/current/scope.yaml <<EOF
+          target: "${{ inputs.host }}"
+          allowed_cidrs: []
+          allowed_hosts: ["${{ inputs.host }}"]
+          allowed_protocols: [http, https, dns, smb, ldap, winrm, tcp]
+          exclusions: {cidrs: [], hosts: [], paths: [], ports: []}
+          denied_actions: [reboot]
+          noise_ceiling: {web_rps_per_host: 20, nmap_timing: T3, masscan_pps: 1000, max_concurrent_hosts: 1}
+          value: {banner_only: 5}
+          stop_rules: {host_abandon_after_min_no_progress: 45, hard_wall_clock_hours_per_host: 1, global_token_ceiling: 200000}
+          EOF
+      - name: run
+        env:
+          SCOPE_FILE: ${{ github.workspace }}/engagements/current/scope.yaml
+        run: |
+          bash scripts/h.sh "${{ inputs.host }}" "${{ inputs.tier }}" -- ${{ inputs.command }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: remote-${{ inputs.host }}-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
