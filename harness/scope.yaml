@@ -1,0 +1,59 @@
+# Engagement scope. Copy to engagements/<name>/scope.yaml and fill before running.
+# scripts/scope_check.py reads this; the orchestrator refuses to start without it.
+
+target: acme
+engagement: 2026-12-acme-external
+mode: external                # external | assumed-breach | hybrid
+source_pool: residential-eu-3 # one pool per target, never mixed
+started: 2026-12-25T00:00:00Z
+
+# Everything not listed in allowed_cidrs is out of scope, even if resolvable.
+allowed_cidrs:
+  - 203.0.113.0/24
+allowed_hosts: []             # explicit host allowlist; empty = derive from cidrs
+allowed_protocols: [http, https, dns, smb, ldap, winrm, tcp]
+
+exclusions:
+  cidrs: [10.20.0.0/24]       # prod DB subnet
+  hosts: [legacy.acme.com]
+  paths: [/health, /metrics, /status]
+  ports: [9100, 9187]         # prometheus exporters, chatty
+
+denied_actions:
+  - reboot
+  - config-change
+  - account-create
+  - lockout-capable-spray     # spray strictly inside lockout threshold
+  - destructive-sql           # no UPDATE/INSERT/DELETE without backup
+
+noise_ceiling:
+  web_rps_per_host: 20
+  nmap_timing: T2
+  nmap_max_retries: 2
+  masscan_pps: 1000
+  nuclei_rate_limit: 20
+  max_concurrent_hosts: 3
+  abort_on_baseline_403: true
+
+# Value function. Each *verified* fact scores; branches below the cut rate are cut.
+value:
+  banner_only: 5
+  unweaponized_1day_candidate: 25
+  shell_unprivileged: 30
+  local_cred_plaintext: 40
+  app_data_read: 25
+  config_with_secrets: 35
+  source_code: 45
+  admin_on_host: 50
+  service_account_token: 55
+  db_dump: 60
+  cloud_role_escalation: 80
+  domain_admin: 100
+
+stop_rules:
+  host_abandon_after_min_no_progress: 45
+  forced_state_change_after_min: 45
+  branch_cut_below_points_per_min: 0.4
+  hard_wall_clock_hours_per_host: 24   # stealth + autonomy needs a day, not six hours
+  research_budget_pct: 25
+  global_token_ceiling: 2000000

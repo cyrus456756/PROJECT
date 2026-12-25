@@ -1,0 +1,10 @@
+# engagement data — never commit
+artifacts/
+state/
+verdicts/
+reports/
+engagements/current
+harness/keys.env
+harness/wordlists/SecLists
+*.log
+__pycache__/
