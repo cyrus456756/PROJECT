@@ -2,6 +2,10 @@
 
 Uses `scanme.nmap.org` (45.33.32.156), the sanctioned Nmap test host. ~3 minutes, no API keys.
 
+Note: this codespace filters egress to arbitrary hosts, so the demo proves **the harness plumbing**
+(preflight, scope guard, wrapper, artifacts, gates, OOB), not the target's service state. Run it
+from the engagement VPS for real results.
+
 ```sh
 cat > engagements/current/scope.yaml <<'EOF'
 target: scanme

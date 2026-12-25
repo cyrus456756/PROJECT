@@ -24,3 +24,6 @@ verdicts:         ## list verdicts
 
 clean:            ## drop engagement data (keeps harness)
 	rm -rf artifacts state verdicts reports engagements/current
+
+space:            ## reclaim disk (caches only)
+	./scripts/space.sh

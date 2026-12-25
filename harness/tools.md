@@ -124,7 +124,7 @@ run responder alone, or mitm6 alone with `--ignore-nofqdn`.
 | Tool | Job | Readiness |
 |---|---|---|
 | `nxc` | spray, enum, exec across SMB/LDAP/WinRM/MSSQL/SSH | BOOT |
-| `impacket-*` | secretsdump, psexec, wmiexec, getTGT, ntlmrelayx, GetUserSPNs | BOOT |
+| `impacket` | secretsdump.py, psexec.py, wmiexec.py, getTGT.py — on Ubuntu the scripts carry `.py`, not the kali `impacket-` prefix | OK |
 | `evil-winrm` | WinRM shell | BOOT |
 | `responder` | LLMNR/NBT-NS/mDNS poison | BOOT |
 | `mitm6` | IPv6 DNS takeover | BOOT |
@@ -216,3 +216,21 @@ could not be reverted.
 
 `scripts/newfinding.sh <host> <class>` creates the artifact dir and templates. `verdict.md`
 per finding. `findings.md` indexed. SysReptor only if a deliverable is requested.
+
+---
+
+## Manual / release-only (not in any package index)
+
+`exploitdb` and `metasploit-framework` are not Ubuntu packages. searchsploit is installed from
+GitLab; for msf: `curl https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb > /tmp/msfinstall && chmod +x /tmp/msfinstall && sudo /tmp/msfinstall` (~1.5 GB, do it when disk allows).
+
+Windows-side binaries live in `~/tools/win` and are copied to the target, not installed here:
+`mimikatz`, `rubeus`, `seatbelt`, `sharphound`, `sharpgpoabuse`, `sharpsccm`, `powerupsql`,
+`godpotato`, `sigmapotato`, `winpeas`. `ysoserial` jar → `~/tools/ysoserial.jar`.
+`aadinternals` needs `pwsh` (`sudo snap install powershell --classic`).
+
+## Environment caveat
+
+This codespace egresses through a filtered path: GitHub, PyPI, npm and some hosts work; arbitrary
+targets (scanme.nmap.org) are filtered on 80/443 and only a v6 route resolves. Recon logic is
+verified; wide scans against real targets need the VPS from Tier 0, not this box.
