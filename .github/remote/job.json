@@ -1,5 +1,5 @@
 {
-  "host": "scanme.nmap.org",
+  "host": "example.com",
   "tier": "recon",
-  "command": "httpx -u scanme.nmap.org -sc -title -td -silent"
+  "command": "httpx -u example.com -sc -title -td -silent"
 }
